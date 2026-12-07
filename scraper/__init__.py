@@ -1,0 +1,1 @@
+"""Curated feed scraper package."""

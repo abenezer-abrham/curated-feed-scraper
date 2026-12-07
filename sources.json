@@ -1,0 +1,128 @@
+{
+  "default_interests": [
+    "cyberattack",
+    "hacked",
+    "breach",
+    "ransomware",
+    "shut down",
+    "shutdown",
+    "outage",
+    "ethiopia",
+    "federal police",
+    "insa",
+    "government",
+    "infrastructure",
+    "zero-day",
+    "vulnerability",
+    "investigation",
+    "spyware",
+    "osint"
+  ],
+  "sources": [
+    {
+      "name": "BleepingComputer",
+      "url": "https://www.bleepingcomputer.com/feed/",
+      "source_type": "rss",
+      "category": "cybersecurity",
+      "enabled": true
+    },
+    {
+      "name": "Krebs on Security",
+      "url": "https://krebsonsecurity.com/feed/",
+      "source_type": "rss",
+      "category": "cybersecurity",
+      "enabled": true
+    },
+    {
+      "name": "The Hacker News",
+      "url": "https://feeds.feedburner.com/TheHackersNews",
+      "source_type": "rss",
+      "category": "cybersecurity",
+      "enabled": true
+    },
+    {
+      "name": "Schneier on Security",
+      "url": "https://www.schneier.com/blog/atom.xml",
+      "source_type": "atom",
+      "category": "cybersecurity",
+      "enabled": true
+    },
+    {
+      "name": "The Register - Security",
+      "url": "https://www.theregister.com/security/headlines.rss",
+      "source_type": "rss",
+      "category": "cybersecurity",
+      "enabled": true
+    },
+    {
+      "name": "DataBreaches.net",
+      "url": "https://databreaches.net/feed/",
+      "source_type": "rss",
+      "category": "cybersecurity",
+      "enabled": true
+    },
+    {
+      "name": "Bellingcat",
+      "url": "https://www.bellingcat.com/feed/",
+      "source_type": "rss",
+      "category": "investigative",
+      "enabled": true
+    },
+    {
+      "name": "Global Voices - Ethiopia",
+      "url": "https://globalvoices.org/-/world/sub-saharan-africa/ethiopia/feed/",
+      "source_type": "rss",
+      "category": "ethiopia_news",
+      "enabled": true
+    },
+    {
+      "name": "AllAfrica - Ethiopia",
+      "url": "https://allafrica.com/tools/headlines/rdf/ethiopia/headlines.rdf",
+      "source_type": "rss",
+      "category": "ethiopia_news",
+      "enabled": true
+    },
+    {
+      "name": "BirrMetrics",
+      "url": "https://birrmetrics.com/feed/",
+      "source_type": "rss",
+      "category": "ethiopia_news",
+      "enabled": true
+    },
+    {
+      "name": "Google News - Ethiopia Cyber & Infrastructure",
+      "url": "https://news.google.com/rss/search?q=Ethiopia+(cyberattack+OR+hacked+OR+INSA+OR+%22Federal+Police%22+OR+outage)&hl=en-US&gl=US&ceid=US:en",
+      "source_type": "rss",
+      "category": "ethiopia_cyber",
+      "enabled": true
+    },
+    {
+      "name": "Google News - Government Cyber Shutdowns",
+      "url": "https://news.google.com/rss/search?q=(cyberattack+OR+hacked+OR+ransomware+OR+breach)+AND+(government+OR+police+OR+infrastructure)&hl=en-US&gl=US&ceid=US:en",
+      "source_type": "rss",
+      "category": "cybersecurity",
+      "enabled": true
+    },
+    {
+      "name": "Hacker News Frontpage",
+      "url": "https://hnrss.org/frontpage",
+      "source_type": "rss",
+      "category": "tech_blogs",
+      "enabled": true
+    },
+    {
+      "name": "Lobsters",
+      "url": "https://lobste.rs/rss",
+      "source_type": "rss",
+      "category": "tech_blogs",
+      "enabled": true
+    },
+    {
+      "name": "Rest of World",
+      "url": "https://restofworld.org/feed/",
+      "source_type": "rss",
+      "category": "global_tech",
+      "enabled": true
+    }
+  ]
+}
