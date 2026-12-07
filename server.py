@@ -271,19 +271,21 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <span>Text Blogs &amp; News Only · No Videos</span>
       </div>
       <h1>THE CURATED DISPATCH</h1>
-      <div class="tagline">Cybersecurity Incidents · Ethiopia &amp; Horn of Africa · Investigative OSINT · Engineering Blogs</div>
+      <div class="tagline">CS &amp; Cybersecurity · World Economy · Movies · Internet Culture · World Christianity · Ethiopia</div>
     </header>
 
     <div class="toolbar">
       <div class="tabs" id="categoryTabs">
         <button class="tab active" data-cat="all">All Stories</button>
-        <button class="tab" data-cat="cybersecurity">Cybersecurity</button>
-        <button class="tab" data-cat="ethiopia">Ethiopia &amp; Africa</button>
-        <button class="tab" data-cat="investigative">Investigative</button>
-        <button class="tab" data-cat="tech">Tech &amp; Blogs</button>
+        <button class="tab" data-cat="cs_cyber">CS &amp; Cyber</button>
+        <button class="tab" data-cat="world_economy">World Economy</button>
+        <button class="tab" data-cat="movies">Movies</button>
+        <button class="tab" data-cat="pop_culture">Pop Culture</button>
+        <button class="tab" data-cat="christianity">Christianity</button>
+        <button class="tab" data-cat="ethiopia">Ethiopia</button>
       </div>
       <div class="controls">
-        <input id="searchBox" type="search" placeholder="Filter headlines, e.g. INSA, breach...">
+        <input id="searchBox" type="search" placeholder="Filter: breach, AI, film, church, tariff...">
         <button class="btn" id="refreshBtn">&#8635; Refresh Feed</button>
         <button class="btn secondary" id="themeBtn">Theme</button>
       </div>
@@ -315,8 +317,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
     function matchesCategory(art, cat) {
       if (cat === 'all') return true;
+      if (cat === 'cs_cyber') return ['cs_tech', 'cybersecurity', 'investigative'].includes(art.category);
       if (cat === 'ethiopia') return art.category === 'ethiopia_news' || art.category === 'ethiopia_cyber';
-      if (cat === 'tech') return art.category === 'tech_blogs' || art.category === 'global_tech';
+      if (cat === 'tech') return art.category === 'cs_tech' || art.category === 'tech_blogs' || art.category === 'global_tech';
       return art.category === cat;
     }
 

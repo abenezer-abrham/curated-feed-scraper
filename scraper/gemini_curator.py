@@ -119,13 +119,14 @@ class GeminiCurator:
 
         focus = topic or ", ".join(interests[:10])
         prompt = (
-            "You are a sharp technical & investigative news curator. "
-            "Select the most interesting, credible, non-video blog posts and news articles "
-            f"matching these interests: {focus}.\n"
+            "You are a sharp curator building a daily newspaper feed for a 21-year-old CS major "
+            "who loves: (1) cybersecurity & hacking incidents, (2) computer science & software engineering blogs, "
+            "(3) world economy & geopolitics, (4) movies & film criticism, (5) borderline brain-rot internet & pop-culture lore, "
+            "(6) international Christianity news/essays, and (7) Ethiopia / East Africa news. "
+            f"Current focus: {focus}.\n"
             "Rules:\n"
-            "1. EXCLUDE videos, podcasts, promotional webinars, and shallow clickbait.\n"
-            "2. Prioritize deep-dive security blogs, cyberattacks, critical infrastructure or government shutdowns/outages, "
-            "Ethiopian/East African news of substance, and insightful engineering/OSINT writing.\n"
+            "1. EXCLUDE video links, trailers, podcasts, promotional webinars, and shallow clickbait.\n"
+            "2. Balance the selection across these diverse topics rather than picking only one topic.\n"
             f"3. Return JSON object: {{\"selected\": [{{\"id\": int, \"score\": number_1_to_10, "
             "\"reason\": \"1 short sentence why interesting\", \"summary\": \"1-2 crisp sentences\", "
             "\"tags\": [\"tag1\", \"tag2\"]}}]}} with at most "

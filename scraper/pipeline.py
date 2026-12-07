@@ -106,16 +106,23 @@ def deduplicate_articles(articles: list[Article], overlap_threshold: float = 0.5
     return unique
 
 
-def select_diverse_top(articles: list[Article], limit: int, max_per_source: int = 3) -> list[Article]:
-    """Select top-scored articles while ensuring source diversity."""
+def select_diverse_top(
+    articles: list[Article],
+    limit: int,
+    max_per_source: int = 2,
+    max_per_category: int = 5,
+) -> list[Article]:
+    """Select top-scored articles while balancing both sources and categories."""
     selected: list[Article] = []
     overflow: list[Article] = []
-    counts: dict[str, int] = {}
+    src_counts: dict[str, int] = {}
+    cat_counts: dict[str, int] = {}
 
     for art in articles:
-        if counts.get(art.source_name, 0) < max_per_source:
+        if src_counts.get(art.source_name, 0) < max_per_source and cat_counts.get(art.category, 0) < max_per_category:
             selected.append(art)
-            counts[art.source_name] = counts.get(art.source_name, 0) + 1
+            src_counts[art.source_name] = src_counts.get(art.source_name, 0) + 1
+            cat_counts[art.category] = cat_counts.get(art.category, 0) + 1
             if len(selected) >= limit:
                 return selected
         else:
@@ -207,15 +214,40 @@ def run_scrape_cycle(
     )
 
     # Also write static-host payload (used by GitHub Pages / static CDN reader)
-    all_archived = storage.query_feed(category="all", limit=120)
+    # Put a balanced multi-topic mix at the top of feed.json so "All Stories" is diverse,
+    # while keeping up to 35 items per category so every tab stays full.
+    raw_all = storage.query_feed(category="all", limit=180)
+    front_urls: set[str] = set()
+    frontpage: list[dict] = []
+    src_cnt: dict[str, int] = {}
+    cat_cnt: dict[str, int] = {}
+    for item in raw_all:
+        s_name = item.get("source_name", "")
+        c_name = item.get("category", "")
+        if src_cnt.get(s_name, 0) < 2 and cat_cnt.get(c_name, 0) < 3:
+            frontpage.append(item)
+            front_urls.add(item["url"])
+            src_cnt[s_name] = src_cnt.get(s_name, 0) + 1
+            cat_cnt[c_name] = cat_cnt.get(c_name, 0) + 1
+            if len(frontpage) >= 27:
+                break
+
+    per_cat_pool: list[dict] = list(frontpage)
+    seen_feed_urls: set[str] = set(front_urls)
+    for cat_key in ("cs_cyber", "world_economy", "movies", "pop_culture", "christianity", "ethiopia", "all"):
+        batch = storage.query_feed(category=cat_key, limit=35 if cat_key != "all" else 60)
+        for item in batch:
+            if item["url"] not in seen_feed_urls:
+                seen_feed_urls.add(item["url"])
+                per_cat_pool.append(item)
     status_payload = storage.get_status()
     static_feed_path = output_dir / "feed.json"
     static_feed_path.write_text(
         json.dumps(
             {
                 "status": status_payload,
-                "count": len(all_archived),
-                "articles": all_archived,
+                "count": len(per_cat_pool),
+                "articles": per_cat_pool,
             },
             indent=2,
             ensure_ascii=False,

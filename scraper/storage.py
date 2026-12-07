@@ -163,8 +163,10 @@ class FeedStorage:
         if category and category != "all":
             if category == "ethiopia":
                 clauses.append("category IN ('ethiopia_news', 'ethiopia_cyber')")
+            elif category == "cs_cyber":
+                clauses.append("category IN ('cs_tech', 'cybersecurity', 'investigative')")
             elif category == "tech":
-                clauses.append("category IN ('tech_blogs', 'global_tech')")
+                clauses.append("category IN ('cs_tech', 'tech_blogs', 'global_tech')")
             else:
                 clauses.append("category = ?")
                 params.append(category)

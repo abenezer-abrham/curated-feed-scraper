@@ -65,6 +65,7 @@ VIDEO_TITLE_PATTERNS = [
     re.compile(r"^\s*video\s*:", re.IGNORECASE),
     re.compile(r"\(video\)\s*$", re.IGNORECASE),
     re.compile(r"\bwatch\s+now\b", re.IGNORECASE),
+    re.compile(r"\bwatch\s+the\s+(official\s+)?(teaser\s+)?trailer\b", re.IGNORECASE),
     re.compile(r"\byoutube\s+(video|channel|livestream)\b", re.IGNORECASE),
 ]
 
@@ -169,8 +170,18 @@ def score_article(article: Article, keywords: list[str], topic_query: str = "") 
                 if term not in matched_tags:
                     matched_tags.append(term)
 
-    # Category priority for investigative/cyber/ethiopia news
-    if article.category in {"cybersecurity", "ethiopia_cyber", "investigative", "ethiopia_news"}:
+    # Category priority across curated pillars
+    if article.category in {
+        "cybersecurity",
+        "ethiopia_cyber",
+        "investigative",
+        "ethiopia_news",
+        "cs_tech",
+        "world_economy",
+        "pop_culture",
+        "movies",
+        "christianity",
+    }:
         score += 1.5
 
     # Reward real article summaries over bare links

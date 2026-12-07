@@ -27,6 +27,7 @@ class TestVideoFilter(unittest.TestCase):
         self.assertTrue(is_video_content("https://vimeo.com/99999", "Documentary"))
         self.assertTrue(is_video_content("https://example.com/news/clip.mp4", "Report"))
         self.assertTrue(is_video_content("https://example.com/article", "[Video] Server outage"))
+        self.assertTrue(is_video_content("https://example.com/film", "Watch the Official Trailer for Dune 3"))
         self.assertTrue(is_video_content("https://news.google.com/rss/articles/xyz", "Breaking update - Facebook"))
 
     def test_rejects_video_only_iframe_embed(self):

@@ -4,19 +4,42 @@
     "hacked",
     "breach",
     "ransomware",
-    "shut down",
-    "shutdown",
-    "outage",
-    "ethiopia",
-    "federal police",
-    "insa",
-    "government",
-    "infrastructure",
     "zero-day",
     "vulnerability",
-    "investigation",
-    "spyware",
-    "osint"
+    "osint",
+    "ethiopia",
+    "insa",
+    "compiler",
+    "linux",
+    "distributed",
+    "kernel",
+    "systems",
+    "algorithm",
+    "inflation",
+    "economy",
+    "central bank",
+    "tariff",
+    "gdp",
+    "recession",
+    "trade",
+    "christian",
+    "church",
+    "orthodox",
+    "theology",
+    "persecution",
+    "meme",
+    "internet",
+    "tiktok",
+    "fandom",
+    "brainrot",
+    "slop",
+    "viral",
+    "cinema",
+    "film",
+    "director",
+    "box office",
+    "review",
+    "oscar"
   ],
   "sources": [
     {
@@ -69,10 +92,164 @@
       "enabled": true
     },
     {
-      "name": "Global Voices - Ethiopia",
-      "url": "https://globalvoices.org/-/world/sub-saharan-africa/ethiopia/feed/",
+      "name": "Hacker News Frontpage",
+      "url": "https://hnrss.org/frontpage",
       "source_type": "rss",
-      "category": "ethiopia_news",
+      "category": "cs_tech",
+      "enabled": true
+    },
+    {
+      "name": "Lobsters",
+      "url": "https://lobste.rs/rss",
+      "source_type": "rss",
+      "category": "cs_tech",
+      "enabled": true
+    },
+    {
+      "name": "Julia Evans",
+      "url": "https://jvns.ca/atom.xml",
+      "source_type": "atom",
+      "category": "cs_tech",
+      "enabled": true
+    },
+    {
+      "name": "The Pragmatic Engineer",
+      "url": "https://blog.pragmaticengineer.com/rss/",
+      "source_type": "rss",
+      "category": "cs_tech",
+      "enabled": true
+    },
+    {
+      "name": "MIT CSAIL",
+      "url": "https://news.mit.edu/topic/mitcomputer-science-and-artificial-intelligence-laboratory-csail-rss.xml",
+      "source_type": "rss",
+      "category": "cs_tech",
+      "enabled": true
+    },
+    {
+      "name": "CNBC World Economy",
+      "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
+      "source_type": "rss",
+      "category": "world_economy",
+      "enabled": true
+    },
+    {
+      "name": "Marginal Revolution",
+      "url": "https://marginalrevolution.com/feed",
+      "source_type": "rss",
+      "category": "world_economy",
+      "enabled": true
+    },
+    {
+      "name": "Noahpinion",
+      "url": "https://www.noahpinion.blog/feed",
+      "source_type": "rss",
+      "category": "world_economy",
+      "enabled": true
+    },
+    {
+      "name": "Project Syndicate",
+      "url": "https://www.project-syndicate.org/rss",
+      "source_type": "rss",
+      "category": "world_economy",
+      "enabled": true
+    },
+    {
+      "name": "Rest of World",
+      "url": "https://restofworld.org/feed/",
+      "source_type": "rss",
+      "category": "world_economy",
+      "enabled": true
+    },
+    {
+      "name": "Garbage Day",
+      "url": "https://www.garbageday.email/feed",
+      "source_type": "rss",
+      "category": "pop_culture",
+      "enabled": true
+    },
+    {
+      "name": "Know Your Meme News",
+      "url": "https://knowyourmeme.com/newsfeed.rss",
+      "source_type": "rss",
+      "category": "pop_culture",
+      "enabled": true
+    },
+    {
+      "name": "404 Media",
+      "url": "https://www.404media.co/rss/",
+      "source_type": "rss",
+      "category": "pop_culture",
+      "enabled": true
+    },
+    {
+      "name": "Aftermath",
+      "url": "https://aftermath.site/feed",
+      "source_type": "rss",
+      "category": "pop_culture",
+      "enabled": true
+    },
+    {
+      "name": "The Verge",
+      "url": "https://www.theverge.com/rss/index.xml",
+      "source_type": "atom",
+      "category": "pop_culture",
+      "enabled": true
+    },
+    {
+      "name": "RogerEbert.com",
+      "url": "https://www.rogerebert.com/feed",
+      "source_type": "rss",
+      "category": "movies",
+      "enabled": true
+    },
+    {
+      "name": "IndieWire",
+      "url": "https://www.indiewire.com/feed/",
+      "source_type": "rss",
+      "category": "movies",
+      "enabled": true
+    },
+    {
+      "name": "SlashFilm",
+      "url": "https://www.slashfilm.com/feed/",
+      "source_type": "rss",
+      "category": "movies",
+      "enabled": true
+    },
+    {
+      "name": "World of Reel",
+      "url": "https://www.worldofreel.com/blog?format=rss",
+      "source_type": "rss",
+      "category": "movies",
+      "enabled": true
+    },
+    {
+      "name": "Christianity Today",
+      "url": "https://www.christianitytoday.com/feed/",
+      "source_type": "rss",
+      "category": "christianity",
+      "enabled": true
+    },
+    {
+      "name": "Catholic News Agency",
+      "url": "https://www.catholicnewsagency.com/rss/news.xml",
+      "source_type": "rss",
+      "category": "christianity",
+      "enabled": true
+    },
+    {
+      "name": "The Gospel Coalition",
+      "url": "https://www.thegospelcoalition.org/feed/",
+      "source_type": "rss",
+      "category": "christianity",
+      "enabled": true
+    },
+    {
+      "name": "Google News - International Christianity",
+      "url": "https://news.google.com/rss/search?q=(christianity+OR+church+OR+christians)+AND+(global+OR+africa+OR+ethiopia+OR+orthodox+OR+persecution)&hl=en-US&gl=US&ceid=US:en",
+      "source_type": "rss",
+      "category": "christianity",
       "enabled": true
     },
     {
@@ -94,34 +271,6 @@
       "url": "https://news.google.com/rss/search?q=Ethiopia+(cyberattack+OR+hacked+OR+INSA+OR+%22Federal+Police%22+OR+outage)&hl=en-US&gl=US&ceid=US:en",
       "source_type": "rss",
       "category": "ethiopia_cyber",
-      "enabled": true
-    },
-    {
-      "name": "Google News - Government Cyber Shutdowns",
-      "url": "https://news.google.com/rss/search?q=(cyberattack+OR+hacked+OR+ransomware+OR+breach)+AND+(government+OR+police+OR+infrastructure)&hl=en-US&gl=US&ceid=US:en",
-      "source_type": "rss",
-      "category": "cybersecurity",
-      "enabled": true
-    },
-    {
-      "name": "Hacker News Frontpage",
-      "url": "https://hnrss.org/frontpage",
-      "source_type": "rss",
-      "category": "tech_blogs",
-      "enabled": true
-    },
-    {
-      "name": "Lobsters",
-      "url": "https://lobste.rs/rss",
-      "source_type": "rss",
-      "category": "tech_blogs",
-      "enabled": true
-    },
-    {
-      "name": "Rest of World",
-      "url": "https://restofworld.org/feed/",
-      "source_type": "rss",
-      "category": "global_tech",
       "enabled": true
     }
   ]
