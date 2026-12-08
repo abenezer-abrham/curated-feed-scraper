@@ -16,7 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build static docs/ feed site for cloud hosting.")
     parser.add_argument("--docs-dir", type=Path, default=BASE_DIR / "docs")
     parser.add_argument("--topic", default="")
-    parser.add_argument("--limit", type=int, default=30)
+    parser.add_argument("--limit", type=int, default=0, help="Max curated digest items (0 = unlimited)")
     args = parser.parse_args(argv)
 
     args.docs_dir.mkdir(parents=True, exist_ok=True)
@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
         topic=args.topic,
         limit=args.limit,
         use_gemini=use_gemini,
+        fetch_bodies=True,
         include_seen=True,
         archive_all=True,
     )

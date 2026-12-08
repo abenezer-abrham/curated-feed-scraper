@@ -54,7 +54,8 @@
       "url": "https://krebsonsecurity.com/feed/",
       "source_type": "rss",
       "category": "cybersecurity",
-      "enabled": true
+      "enabled": true,
+      "max_pages": 3
     },
     {
       "name": "The Hacker News",
@@ -89,11 +90,12 @@
       "url": "https://www.bellingcat.com/feed/",
       "source_type": "rss",
       "category": "investigative",
-      "enabled": true
+      "enabled": true,
+      "max_pages": 3
     },
     {
       "name": "Hacker News Frontpage",
-      "url": "https://hnrss.org/frontpage",
+      "url": "https://hnrss.org/frontpage?count=100",
       "source_type": "rss",
       "category": "cs_tech",
       "enabled": true

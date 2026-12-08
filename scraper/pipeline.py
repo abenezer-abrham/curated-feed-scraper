@@ -9,11 +9,18 @@ from urllib.parse import quote_plus
 
 import requests
 
-from scraper.fetchers import fetch_all_sources, fetch_article_body_snippet
-from scraper.filters import score_article
+from scraper.fetchers import enrich_articles_with_bodies, fetch_all_sources
+from scraper.filters import derive_key_points, score_article
 from scraper.gemini_curator import GeminiCurator
 from scraper.models import Article, Source
-from scraper.storage import FeedStorage, export_html, export_json, export_markdown
+from scraper.storage import (
+    FeedStorage,
+    article_slug,
+    export_article_pages,
+    export_html,
+    export_json,
+    export_markdown,
+)
 
 STOP_WORDS = {
     "the",
@@ -135,17 +142,46 @@ def select_diverse_top(
     return selected
 
 
+def order_diverse_feed(articles: list[Article], limit: int = 0) -> list[Article]:
+    """Order articles with a diverse multi-topic frontpage first; return all if limit <= 0."""
+    if limit > 0:
+        return select_diverse_top(articles, limit=limit)
+    front = select_diverse_top(articles, limit=min(len(articles), 36), max_per_source=2, max_per_category=5)
+    front_urls = {a.url for a in front}
+    return front + [a for a in articles if a.url not in front_urls]
+
+
+def _order_diverse_dicts(items: list[dict]) -> list[dict]:
+    """Place a diverse multi-topic frontpage at the top while keeping every archived article."""
+    front_urls: set[str] = set()
+    frontpage: list[dict] = []
+    src_cnt: dict[str, int] = {}
+    cat_cnt: dict[str, int] = {}
+    for item in items:
+        s_name = item.get("source_name", "")
+        c_name = item.get("category", "")
+        if src_cnt.get(s_name, 0) < 2 and cat_cnt.get(c_name, 0) < 4:
+            frontpage.append(item)
+            front_urls.add(item["url"])
+            src_cnt[s_name] = src_cnt.get(s_name, 0) + 1
+            cat_cnt[c_name] = cat_cnt.get(c_name, 0) + 1
+            if len(frontpage) >= 36:
+                break
+    return frontpage + [item for item in items if item["url"] not in front_urls]
+
+
 def run_scrape_cycle(
     config_path: Path,
     db_path: Path,
     output_dir: Path,
     topic: str = "",
-    limit: int = 20,
+    limit: int = 0,
     use_gemini: bool = False,
     discover: bool = False,
     fetch_bodies: bool = False,
     include_seen: bool = True,
     archive_all: bool = True,
+    backfill_thin: bool = True,
 ) -> ScrapeResult:
     """Execute one full scrape -> filter -> score/curate -> persist -> export cycle."""
     sources, interests = load_config(config_path)
@@ -167,30 +203,91 @@ def run_scrape_cycle(
     articles.sort(key=lambda a: (a.score, a.published_at), reverse=True)
 
     storage = FeedStorage(db_path)
+    redirect_cache = storage.get_url_redirects()
+    if redirect_cache:
+        for art in articles:
+            if art.url in redirect_cache:
+                art.url = redirect_cache[art.url]
+        articles = deduplicate_articles(articles)
+
+    resolved_map: dict[str, str] = {}
+    if fetch_bodies:
+        # Enrich ALL unique articles concurrently, reusing SQLite cache for already-fetched URLs
+        cached_rich = storage.get_existing_rich_articles(min_full_len=400)
+        articles = enrich_articles_with_bodies(
+            articles,
+            max_fetch=None,
+            cached_by_url=cached_rich,
+            resolved_map=resolved_map,
+        )
+        articles = deduplicate_articles(articles)
+        for article in articles:
+            score, tags = score_article(article, interests, topic_query=topic)
+            article.score = score
+            article.tags = tags
+        articles.sort(key=lambda a: (a.score, a.published_at), reverse=True)
+    else:
+        for article in articles:
+            if not article.key_points:
+                article.key_points = derive_key_points(article.title, article.full_text, article.summary)
+
     new_added = 0
     if archive_all and articles:
-        new_added = storage.upsert_articles(articles)
+        new_added = storage.upsert_articles(articles, mark_body_fetched=fetch_bodies)
+        if resolved_map:
+            storage.cleanup_resolved_urls(resolved_map)
+
+    if fetch_bodies and archive_all and backfill_thin:
+        seen_urls = {a.url for a in articles}
+        thin_archived = [
+            a for a in storage.get_unfetched_archived_articles(limit=0) if a.url not in seen_urls
+        ]
+        if thin_archived:
+            backfill_resolved: dict[str, str] = {}
+            orig_thin_urls = [a.url for a in thin_archived]
+            enriched_thin = enrich_articles_with_bodies(
+                thin_archived,
+                max_fetch=None,
+                resolved_map=backfill_resolved,
+            )
+            kept_urls = {a.url for a in enriched_thin}
+            # Remove any archived rows whose Google News target resolved to a video
+            video_removed = [u for u in orig_thin_urls if u not in kept_urls and u not in backfill_resolved]
+            if video_removed:
+                storage.delete_urls(video_removed)
+            if enriched_thin:
+                for art in enriched_thin:
+                    score, tags = score_article(art, interests, topic_query=topic)
+                    art.score = max(art.score, score)
+                    if not art.tags:
+                        art.tags = tags
+                storage.upsert_articles(enriched_thin, mark_body_fetched=True)
+            if backfill_resolved:
+                storage.cleanup_resolved_urls(backfill_resolved)
 
     candidates = articles if include_seen else (storage.filter_unseen(articles) or articles)
 
-    if fetch_bodies:
-        for art in candidates[: min(len(candidates), limit + 10)]:
-            if len(art.summary) < 180:
-                body = fetch_article_body_snippet(art.url)
-                if len(body) > len(art.summary):
-                    art.summary = body
-
     gemini_used = False
     if use_gemini and curator.available:
+        gemini_limit = limit if limit > 0 else min(len(candidates), 40)
         curated, gemini_used = curator.curate_articles(
-            candidates, interests=interests, topic=topic, limit=limit
+            candidates, interests=interests, topic=topic, limit=gemini_limit
         )
+        if limit <= 0 and gemini_used:
+            curated_urls = {a.url for a in curated}
+            curated.extend(a for a in candidates if a.url not in curated_urls)
     else:
-        curated = select_diverse_top(candidates, limit=limit)
+        curated = order_diverse_feed(candidates, limit=limit)
+
+    for art in curated:
+        if not art.slug:
+            art.slug = article_slug(art.url, art.title)
+        if not art.page_url:
+            art.page_url = f"articles/{art.slug}.html"
 
     storage.mark_seen(curated)
     if archive_all and gemini_used:
-        storage.upsert_articles(curated)
+        storage.upsert_articles(curated, mark_body_fetched=fetch_bodies)
     storage.record_run(
         total_collected=len(articles),
         new_added=new_added,
@@ -213,41 +310,45 @@ def run_scrape_cycle(
         gemini_used=gemini_used,
     )
 
-    # Also write static-host payload (used by GitHub Pages / static CDN reader)
-    # Put a balanced multi-topic mix at the top of feed.json so "All Stories" is diverse,
-    # while keeping up to 35 items per category so every tab stays full.
-    raw_all = storage.query_feed(category="all", limit=180)
-    front_urls: set[str] = set()
-    frontpage: list[dict] = []
-    src_cnt: dict[str, int] = {}
-    cat_cnt: dict[str, int] = {}
-    for item in raw_all:
-        s_name = item.get("source_name", "")
-        c_name = item.get("category", "")
-        if src_cnt.get(s_name, 0) < 2 and cat_cnt.get(c_name, 0) < 3:
-            frontpage.append(item)
-            front_urls.add(item["url"])
-            src_cnt[s_name] = src_cnt.get(s_name, 0) + 1
-            cat_cnt[c_name] = cat_cnt.get(c_name, 0) + 1
-            if len(frontpage) >= 27:
-                break
+    # Query ALL archived articles (unlimited) and generate a dedicated HTML news page for every link
+    raw_all = storage.query_feed(category="all", limit=None) if archive_all else []
+    if not raw_all:
+        raw_all = [
+            {
+                **art.to_dict(),
+                "slug": art.slug or article_slug(art.url, art.title),
+                "page_url": art.page_url or f"articles/{article_slug(art.url, art.title)}.html",
+                "word_count": len((art.full_text or art.summary).split()),
+                "read_minutes": max(1, round(len((art.full_text or art.summary).split()) / 220)),
+            }
+            for art in curated
+        ]
 
-    per_cat_pool: list[dict] = list(frontpage)
-    seen_feed_urls: set[str] = set(front_urls)
-    for cat_key in ("cs_cyber", "world_economy", "movies", "pop_culture", "christianity", "ethiopia", "all"):
-        batch = storage.query_feed(category=cat_key, limit=35 if cat_key != "all" else 60)
-        for item in batch:
-            if item["url"] not in seen_feed_urls:
-                seen_feed_urls.add(item["url"])
-                per_cat_pool.append(item)
+    ordered_all = _order_diverse_dicts(raw_all)
+    export_article_pages(
+        ordered_all,
+        output_dir / "articles",
+        home_href="../index.html",
+        page_prefix="",
+    )
+
+    # Keep feed.json fast & compact by keeping full_text inline only for top frontpage stories
+    # while every story links to its full dedicated articles/<slug>.html page.
+    feed_payload_items: list[dict] = []
+    for idx, item in enumerate(ordered_all):
+        entry = dict(item)
+        if idx >= 60 and len(ordered_all) > 120:
+            entry["full_text"] = ""
+        feed_payload_items.append(entry)
+
     status_payload = storage.get_status()
     static_feed_path = output_dir / "feed.json"
     static_feed_path.write_text(
         json.dumps(
             {
                 "status": status_payload,
-                "count": len(per_cat_pool),
-                "articles": per_cat_pool,
+                "count": len(feed_payload_items),
+                "articles": feed_payload_items,
             },
             indent=2,
             ensure_ascii=False,

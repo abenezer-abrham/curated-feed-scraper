@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import re
+from typing import Optional
 from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 from scraper.models import Article
@@ -77,17 +78,125 @@ PROMO_OR_NOISE_PATTERNS = [
 ]
 
 
-def clean_html_text(raw_html: str, max_chars: int = 600) -> str:
+BOILERPLATE_SUBSTRINGS = (
+    "posts from this topic will be added to your daily email",
+    "sign up for our newsletter",
+    "subscribe to our newsletter",
+    "subscribe now",
+    "get the latest news",
+    "follow us on",
+    "click here if you are not redirected",
+    "advertisement",
+    "all rights reserved",
+    "enable javascript to view",
+    "cookie policy",
+    "accept all cookies",
+)
+
+
+def is_boilerplate_text(text: str) -> bool:
+    low = (text or "").strip().lower()
+    if not low:
+        return True
+    return any(marker in low for marker in BOILERPLATE_SUBSTRINGS)
+
+
+def clean_html_text(
+    raw_html: str,
+    max_chars: Optional[int] = 600,
+    preserve_paragraphs: bool = False,
+) -> str:
     """Strip HTML tags and collapse whitespace into clean readable text."""
     if not raw_html:
         return ""
     soup = BeautifulSoup(raw_html, "lxml")
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
-    text = " ".join(soup.get_text(" ", strip=True).split())
-    if len(text) > max_chars:
+    if preserve_paragraphs:
+        blocks: list[str] = []
+        seen: set[str] = set()
+        for el in soup.find_all(["h1", "h2", "h3", "h4", "p", "li", "blockquote", "pre", "figcaption"]):
+            if el.name == "p" and el.find_parent(["li", "blockquote"]):
+                continue
+            if el.name == "pre":
+                raw_pre = "\n".join(line.rstrip() for line in el.get_text().splitlines() if line.strip())
+                if len(raw_pre) > 15 and raw_pre not in seen:
+                    seen.add(raw_pre)
+                    blocks.append(f"```\n{raw_pre}\n```")
+                continue
+            txt = " ".join(el.get_text(" ", strip=True).split())
+            min_len = 8 if el.name in {"h1", "h2", "h3", "h4"} else 20
+            if len(txt) < min_len or is_boilerplate_text(txt) or txt in seen:
+                continue
+            seen.add(txt)
+            if el.name in {"h1", "h2"}:
+                blocks.append(f"## {txt}")
+            elif el.name in {"h3", "h4"}:
+                blocks.append(f"### {txt}")
+            elif el.name == "blockquote":
+                blocks.append(f"> {txt}")
+            elif el.name == "li":
+                blocks.append(f"- {txt}")
+            else:
+                blocks.append(txt)
+        text = "\n\n".join(blocks) if blocks else " ".join(soup.get_text(" ", strip=True).split())
+    else:
+        text = " ".join(soup.get_text(" ", strip=True).split())
+    if max_chars is not None and max_chars > 0 and len(text) > max_chars:
         return text[: max_chars - 3].rstrip() + "..."
     return text
+
+
+def derive_key_points(title: str, full_text: str, summary: str, max_points: int = 3) -> list[str]:
+    """Extract concise, high-signal takeaway sentences from article body or summary."""
+    source_text = (full_text or "").strip() or (summary or "").strip()
+    if not source_text:
+        return []
+
+    title_words = {w for w in re.findall(r"[a-z0-9]{4,}", (title or "").lower())}
+    candidates: list[str] = []
+    for block in source_text.split("\n\n"):
+        b = block.strip()
+        if not b or b.startswith("```"):
+            continue
+        if b.startswith("## ") or b.startswith("### "):
+            continue
+        if b.startswith("- "):
+            item = b[2:].strip()
+            if 35 <= len(item) <= 220 and not is_boilerplate_text(item):
+                candidates.append(item)
+            continue
+        if b.startswith("> "):
+            b = b[2:].strip()
+        for sent in re.split(r"(?<=[.!?])\s+", b):
+            s = sent.strip()
+            if 45 <= len(s) <= 240 and not is_boilerplate_text(s):
+                candidates.append(s)
+
+    scored: list[tuple[float, int, str]] = []
+    seen_norm: set[str] = set()
+    for idx, sent in enumerate(candidates[:60]):
+        norm = sent.lower()
+        if norm in seen_norm:
+            continue
+        seen_norm.add(norm)
+        s_words = {w for w in re.findall(r"[a-z0-9]{4,}", norm)}
+        if title_words and s_words:
+            overlap = len(title_words & s_words) / max(1, len(title_words))
+            if overlap > 0.75 and idx == 0:
+                continue
+        score = 1.0
+        if re.search(r"\d", sent):
+            score += 1.2
+        if any(tok in norm for tok in ("because", "however", "announced", "released", "discovered", "according", "million", "billion", "percent", "%", "cve-")):
+            score += 1.0
+        if idx < 4:
+            score += 0.5
+        scored.append((score, idx, sent))
+
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    chosen = sorted(scored[:max_points], key=lambda item: item[1])
+    return [item[2] for item in chosen]
 
 
 def is_video_content(url: str, title: str = "", raw_html: str = "") -> bool:
@@ -184,9 +293,11 @@ def score_article(article: Article, keywords: list[str], topic_query: str = "") 
     }:
         score += 1.5
 
-    # Reward real article summaries over bare links
+    # Reward real article summaries and full dispatches over bare links
     if len(article.summary) >= 120:
         score += 1.0
+    if len(article.full_text) >= 600:
+        score += 0.75
 
     # Prefer fresh news/blogs over multi-year-old search matches
     if article.published_at:

@@ -35,8 +35,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--limit",
         type=int,
-        default=20,
-        help="Maximum number of curated articles to output (default: 20)",
+        default=0,
+        help="Maximum number of curated articles to output (0 = unlimited, default: 0)",
     )
     parser.add_argument(
         "--use-gemini",
@@ -51,7 +51,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--fetch-bodies",
         action="store_true",
-        help="Fetch full article pages for top candidates to enrich summaries",
+        default=True,
+        help="Fetch full article pages for detailed in-page reading (default: enabled)",
+    )
+    parser.add_argument(
+        "--no-fetch-bodies",
+        action="store_false",
+        dest="fetch_bodies",
+        help="Disable fetching full article bodies",
     )
     parser.add_argument(
         "--include-seen",
@@ -92,9 +99,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{idx:2d}. [{art.source_name}] {art.title} (score={art.score})")
         print(f"    {art.url}")
 
-    print(f"\n[+] Saved Markdown: {args.output_dir / 'curated_feed.md'}")
+    from server import render_dashboard_html
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    (args.output_dir / "index.html").write_text(
+        render_dashboard_html(static_mode=True), encoding="utf-8"
+    )
+
+    print(f"\n[+] Saved Index:    {args.output_dir / 'index.html'}")
+    print(f"[+] Saved Markdown: {args.output_dir / 'curated_feed.md'}")
     print(f"[+] Saved HTML:     {args.output_dir / 'curated_feed.html'}")
     print(f"[+] Saved JSON:     {args.output_dir / 'curated_feed.json'}")
+    print(f"[+] Dedicated Pages:{args.output_dir / 'articles'}")
     return 0
 
 

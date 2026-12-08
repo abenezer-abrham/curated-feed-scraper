@@ -112,7 +112,7 @@ class GeminiCurator:
                 "source": a.source_name,
                 "category": a.category,
                 "url": a.url,
-                "snippet": a.summary[:280],
+                "excerpt": (a.full_text[:900] if len(a.full_text) > len(a.summary) else a.summary[:400]),
             }
             for idx, a in enumerate(pool)
         ]
@@ -128,7 +128,9 @@ class GeminiCurator:
             "1. EXCLUDE video links, trailers, podcasts, promotional webinars, and shallow clickbait.\n"
             "2. Balance the selection across these diverse topics rather than picking only one topic.\n"
             f"3. Return JSON object: {{\"selected\": [{{\"id\": int, \"score\": number_1_to_10, "
-            "\"reason\": \"1 short sentence why interesting\", \"summary\": \"1-2 crisp sentences\", "
+            "\"reason\": \"1 crisp sentence why it matters\", "
+            "\"summary\": \"2-3 informative sentences with concrete facts\", "
+            "\"key_points\": [\"takeaway 1\", \"takeaway 2\", \"takeaway 3\"], "
             "\"tags\": [\"tag1\", \"tag2\"]}}]}} with at most "
             f"{limit} items, ordered best first.\n\n"
             f"Candidates:\n{json.dumps(compact_items, ensure_ascii=False)}"
@@ -153,6 +155,8 @@ class GeminiCurator:
                     art.curated_reason = str(item["reason"]).strip()
                 if item.get("summary"):
                     art.summary = str(item["summary"]).strip()
+                if isinstance(item.get("key_points"), list) and item["key_points"]:
+                    art.key_points = [str(kp).strip() for kp in item["key_points"][:4] if str(kp).strip()]
                 if isinstance(item.get("tags"), list) and item["tags"]:
                     art.tags = [str(t).strip().lower() for t in item["tags"][:5]]
                 curated.append(art)
