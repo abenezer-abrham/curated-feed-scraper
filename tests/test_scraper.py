@@ -178,6 +178,19 @@ class TestParsersAndScoring(unittest.TestCase):
         kps = derive_key_points("BGP Outage Report", details["full_text"], details["summary"])
         self.assertGreaterEqual(len(kps), 1)
 
+    def test_extract_article_details_keeps_paragraphs_inside_outer_list_wrapper(self):
+        html_doc = """
+        <html><body><ul><li>
+          <div class="entry-content">
+            <p>First detailed paragraph inside an outer WordPress list wrapper that must not be dropped.</p>
+            <p>Second detailed paragraph with technical findings and full context for the reader.</p>
+          </div>
+        </li></ul></body></html>
+        """
+        details = extract_article_details(html_doc, base_url="https://example.com/wp-post")
+        self.assertIn("First detailed paragraph", details["full_text"])
+        self.assertIn("Second detailed paragraph", details["full_text"])
+
     @patch("scraper.fetchers.fetch_article_details")
     def test_enrich_articles_uses_cache_and_filters_resolved_videos(self, mock_fetch):
         cached_art = Article(

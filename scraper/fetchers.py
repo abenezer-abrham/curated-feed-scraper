@@ -10,10 +10,12 @@ import re
 import threading
 from typing import Optional
 from urllib.parse import quote, urljoin, urlparse
+import warnings
 import xml.etree.ElementTree as ET
 
 import requests
 from requests.adapters import HTTPAdapter
+import urllib3
 from bs4 import BeautifulSoup
 
 from scraper.filters import (
@@ -187,7 +189,11 @@ def parse_rss_or_atom(xml_text: str, source: Source) -> list[Article]:
                 category=source.category,
                 published_at=pub_date,
                 summary=cleaned_summary,
-                full_text=full_from_feed if len(full_from_feed) > len(cleaned_summary) + 60 else "",
+                full_text=(
+                    full_from_feed
+                    if full_from_feed and (len(full_from_feed) > len(cleaned_summary) or "\n\n" in full_from_feed)
+                    else ""
+                ),
                 raw_snippet=cleaned_summary,
                 author=" ".join(author.split())[:120],
                 image_url=image_url,
@@ -586,8 +592,18 @@ def extract_article_details(html_text: str, base_url: str = "", max_chars: Optio
     blocks: list[str] = []
     seen_blocks: set[str] = set()
     if container:
+        container_parents = set(container.parents)
         for el in container.find_all(["h1", "h2", "h3", "h4", "p", "li", "blockquote", "pre", "figcaption"]):
-            if el.name == "p" and el.find_parent(["li", "blockquote"]):
+            if el.name == "p":
+                parent_wrap = el.find_parent(["li", "blockquote"])
+                if (
+                    parent_wrap is not None
+                    and parent_wrap is not container
+                    and parent_wrap not in container_parents
+                    and len(parent_wrap.find_all("p")) <= 1
+                ):
+                    continue
+            if el.name in {"li", "blockquote"} and len(el.find_all("p")) > 1:
                 continue
             if el.name == "pre":
                 raw_pre = "\n".join(line.rstrip() for line in el.get_text().splitlines() if line.strip())
@@ -653,22 +669,15 @@ def extract_article_details(html_text: str, base_url: str = "", max_chars: Optio
     }
 
 
-def fetch_article_details(url: str, timeout: int = 15, max_chars: Optional[int] = None) -> dict:
-    """Resolve URL (including Google News links) and extract full structured article details."""
-    resolved = resolve_google_news_url(url, timeout=timeout) if "news.google.com" in url else url
-    if is_video_content(resolved):
-        return {"resolved_url": resolved, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": True}
-    if "news.google.com" in resolved:
-        return {"resolved_url": resolved, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": False}
-
-    sess = _get_session()
-    try:
-        with _host_slot(resolved, max_per_host=4):
-            with sess.get(resolved, headers=DEFAULT_HEADERS, timeout=timeout, stream=True) as resp:
-                final_url = resp.url if resp.url and resp.url.startswith("http") else resolved
+def _fetch_html_with_ssl_fallback(sess: requests.Session, url: str, timeout: int) -> tuple[int, str, str, str]:
+    """Fetch HTML with streaming size cap; retry once with verify=False on incomplete SSL chains."""
+    def _do_get(verify_ssl: bool) -> tuple[int, str, str, str]:
+        with _host_slot(url, max_per_host=4):
+            with sess.get(url, headers=DEFAULT_HEADERS, timeout=timeout, stream=True, verify=verify_ssl) as resp:
+                final_url = resp.url if resp.url and resp.url.startswith("http") else url
                 ctype = resp.headers.get("content-type", "").lower()
                 if resp.status_code != 200 or "text/html" not in ctype:
-                    return {"resolved_url": final_url, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": False}
+                    return resp.status_code, final_url, ctype, ""
                 chunks: list[bytes] = []
                 total_bytes = 0
                 for chunk in resp.iter_content(chunk_size=65536):
@@ -679,12 +688,36 @@ def fetch_article_details(url: str, timeout: int = 15, max_chars: Optional[int] 
                     if total_bytes >= 2_500_000:
                         break
                 html_text = b"".join(chunks).decode(resp.encoding or "utf-8", errors="replace")
+                return resp.status_code, final_url, ctype, html_text
+
+    try:
+        return _do_get(True)
+    except requests.exceptions.SSLError:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
+            return _do_get(False)
+
+
+def fetch_article_details(url: str, timeout: int = 15, max_chars: Optional[int] = None) -> dict:
+    """Resolve URL (including Google News links) and extract full structured article details."""
+    resolved = resolve_google_news_url(url, timeout=timeout) if "news.google.com" in url else url
+    if is_video_content(resolved):
+        return {"resolved_url": resolved, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": True, "fetch_ok": True}
+    if "news.google.com" in resolved:
+        return {"resolved_url": resolved, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": False, "fetch_ok": False}
+
+    sess = _get_session()
+    try:
+        status, final_url, ctype, html_text = _fetch_html_with_ssl_fallback(sess, resolved, timeout)
+        if status != 200 or "text/html" not in ctype or not html_text:
+            return {"resolved_url": final_url, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": False, "fetch_ok": False}
         details = extract_article_details(html_text, base_url=final_url, max_chars=max_chars)
         details["resolved_url"] = final_url
         details["is_video"] = False
+        details["fetch_ok"] = len(details.get("full_text", "")) >= 120
         return details
     except Exception:
-        return {"resolved_url": resolved, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": False}
+        return {"resolved_url": resolved, "full_text": "", "summary": "", "author": "", "image_url": "", "published_at": "", "is_video": False, "fetch_ok": False}
 
 
 def fetch_article_body_snippet(url: str, timeout: int = 12, max_chars: Optional[int] = None) -> str:
@@ -742,6 +775,7 @@ def enrich_articles_with_bodies(
                         resolved_map[orig_url] = resolved
                     art.url = resolved
                 body = details.get("full_text", "")
+                setattr(art, "_fetch_ok", bool(details.get("fetch_ok") or len(body) >= 200))
                 if body and len(body) > len(art.full_text):
                     art.full_text = body
                 ext_sum = details.get("summary", "")

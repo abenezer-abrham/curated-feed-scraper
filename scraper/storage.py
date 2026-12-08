@@ -163,7 +163,10 @@ class FeedStorage:
                     existing.add(uhash)
                 is_fetched = 1 if (
                     "news.google.com" not in art.url
-                    and (mark_body_fetched or len(art.full_text) >= 400)
+                    and (
+                        len(art.full_text) >= 400
+                        or (mark_body_fetched and getattr(art, "_fetch_ok", True))
+                    )
                 ) else 0
                 conn.execute(
                     """
